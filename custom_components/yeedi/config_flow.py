@@ -38,15 +38,17 @@ from homeassistant.helpers.typing import VolDictType
 from homeassistant.util.ssl import get_default_no_verify_context
 
 from .const import (
+    CONF_ACCOUNT_TYPE,
     CONF_OVERRIDE_MQTT_URL,
     CONF_OVERRIDE_REST_URL,
     CONF_VERIFICATION_CODE,
     CONF_VERIFY_MQTT_CERTIFICATE,
     DOMAIN,
+    AccountType,
     InstanceMode,
 )
 from .util import get_client_device_id
-from .yeedi_auth import YeediAuthenticator, create_yeedi_rest_config
+from .yeedi_auth import create_authenticator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,7 +154,7 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Yeedi."""
 
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     _mode: InstanceMode = InstanceMode.CLOUD
     _input: dict[str, Any]
@@ -165,15 +167,14 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
         self._input = user_input
         self_hosted = CONF_OVERRIDE_REST_URL in user_input
         self._device_id = get_client_device_id(self.hass, self_hosted, user_input)
-        self._authenticator = YeediAuthenticator(
-            create_yeedi_rest_config(
-                aiohttp_client.async_get_clientsession(self.hass),
-                device_id=self._device_id,
-                alpha_2_country=user_input[CONF_COUNTRY],
-                override_rest_url=user_input.get(CONF_OVERRIDE_REST_URL),
-            ),
-            user_input[CONF_USERNAME],
-            md5(user_input[CONF_PASSWORD]),
+        self._authenticator = create_authenticator(
+            aiohttp_client.async_get_clientsession(self.hass),
+            account_type=user_input.get(CONF_ACCOUNT_TYPE, AccountType.YEEDI),
+            device_id=self._device_id,
+            alpha_2_country=user_input[CONF_COUNTRY],
+            override_rest_url=user_input.get(CONF_OVERRIDE_REST_URL),
+            account_id=user_input[CONF_USERNAME],
+            password_hash=md5(user_input[CONF_PASSWORD]),
         )
         return self._authenticator
 
@@ -255,6 +256,15 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Show the authentication form."""
         schema: VolDictType = {
+            vol.Required(
+                CONF_ACCOUNT_TYPE, default=AccountType.YEEDI
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(AccountType),
+                    translation_key=CONF_ACCOUNT_TYPE,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
             vol.Required(CONF_USERNAME): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             ),

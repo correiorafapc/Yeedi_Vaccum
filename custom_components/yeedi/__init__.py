@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_OVERRIDE_REST_URL, DOMAIN
+from .const import CONF_ACCOUNT_TYPE, CONF_OVERRIDE_REST_URL, DOMAIN, AccountType
 from .controller import EcovacsController
 from .services import async_setup_services
 from .util import get_client_device_id
@@ -72,8 +72,21 @@ async def async_migrate_entry(hass: HomeAssistant, entry: EcovacsConfigEntry) ->
         device_id = get_client_device_id(hass, rest_url is not None, entry.data)
         hass.config_entries.async_update_entry(
             entry,
-            data=entry.data | {CONF_DEVICE_ID: device_id},
+            data=entry.data
+            | {
+                CONF_DEVICE_ID: device_id,
+                # Versions before 1.2.0 always logged in to an Ecovacs account
+                CONF_ACCOUNT_TYPE: AccountType.ECOVACS.value,
+            },
             minor_version=2,
+        )
+
+    if entry.version == 1 and entry.minor_version < 3:
+        # 1.2.0 and 1.2.1 always logged in to a Yeedi account
+        hass.config_entries.async_update_entry(
+            entry,
+            data={CONF_ACCOUNT_TYPE: AccountType.YEEDI.value} | entry.data,
+            minor_version=3,
         )
 
     return True

@@ -8,7 +8,6 @@ import ssl
 from typing import Any
 
 from deebot_client.api_client import ApiClient
-from deebot_client.authentication import Authenticator
 from deebot_client.const import UNDEFINED, UndefinedType
 from deebot_client.device import Device
 from deebot_client.events import AvailabilityEvent
@@ -29,12 +28,14 @@ from homeassistant.helpers import aiohttp_client
 from homeassistant.util.ssl import get_default_no_verify_context
 
 from .const import (
+    CONF_ACCOUNT_TYPE,
     CONF_OVERRIDE_MQTT_URL,
     CONF_OVERRIDE_REST_URL,
     CONF_VERIFY_MQTT_CERTIFICATE,
+    AccountType,
 )
 from .util import get_client_device_id
-from .yeedi_auth import YeediAuthenticator, create_yeedi_rest_config
+from .yeedi_auth import create_authenticator
 from .yeedi_devices import YEEDI_DEVICES, register_yeedi_devices
 
 _LOGGER = logging.getLogger(__name__)
@@ -77,15 +78,15 @@ class EcovacsController:
         country = config[CONF_COUNTRY]
         self._continent = get_continent(country)
 
-        self._authenticator = YeediAuthenticator(
-            create_yeedi_rest_config(
-                aiohttp_client.async_get_clientsession(self._hass),
-                device_id=self._device_id,
-                alpha_2_country=country,
-                override_rest_url=rest_url,
-            ),
-            config[CONF_USERNAME],
-            md5(config[CONF_PASSWORD]),
+        self._account_type = config.get(CONF_ACCOUNT_TYPE, AccountType.YEEDI)
+        self._authenticator = create_authenticator(
+            aiohttp_client.async_get_clientsession(self._hass),
+            account_type=self._account_type,
+            device_id=self._device_id,
+            alpha_2_country=country,
+            override_rest_url=rest_url,
+            account_id=config[CONF_USERNAME],
+            password_hash=md5(config[CONF_PASSWORD]),
         )
         self._api_client = ApiClient(self._authenticator)
 
@@ -239,6 +240,14 @@ class EcovacsController:
             raise ConfigEntryAuthFailed("Invalid credentials") from ex
         except DeebotError as ex:
             raise ConfigEntryNotReady("Error during setup") from ex
+
+        if not self._devices and not self._legacy_devices:
+            _LOGGER.warning(
+                "No supported vacuum found in this %s account. If the vacuum is "
+                "linked to the other account type (Yeedi or Ecovacs), remove the "
+                "integration entry and add it again with that type",
+                str(self._account_type).capitalize(),
+            )
 
         _LOGGER.debug("Controller initialize complete")
 

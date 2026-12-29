@@ -1,11 +1,11 @@
 
 # Yeedi Vacuum Integration
-![Version](https://img.shields.io/badge/version-1.2.1-blue)
+![Version](https://img.shields.io/badge/version-1.2.2-blue)
 ![Marketplace](https://img.shields.io/badge/Marketplace-Custom-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-Custom Home Assistant integration for Yeedi robot vacuums using the Yeedi account login and
-the Ecovacs cloud API.
+Custom Home Assistant integration for Yeedi robot vacuums for vacuums linked to a
+Yeedi or an Ecovacs account.
 
 ## Features
 
@@ -49,7 +49,8 @@ Copy the `custom_components/yeedi` folder into your Home Assistant config direct
 1. Go to Settings → Devices & Services
 2. Click "Add Integration"
 3. Search for "Yeedi Vacuum"
-4. Enter your **Yeedi** account credentials and country
+4. Select the account type your vacuum is linked to (**Yeedi** or **Ecovacs**), then
+   enter that account's credentials and country
 5. If asked, enter the verification code sent to your email
 
 ## Requirements
@@ -57,13 +58,15 @@ Copy the `custom_components/yeedi` folder into your Home Assistant config direct
 - Home Assistant **2026.10** or newer. Tested with 2026.12.4.
 - `deebot-client` 18.6.0 or newer, below 19 (tested with 18.6.0 and 18.9.0).
   Home Assistant provides or installs it automatically.
-- A Yeedi account with the vacuum added to it
+- A Yeedi or Ecovacs account with the vacuum added to it
 
 ## Important Notes
 
-- Since 1.2.0 the integration logs in to your **Yeedi** account. You no longer
-  need to move the vacuum to an Ecovacs account. If you moved it for an older
-  version, add it to your Yeedi account again.
+- Choose the account the vacuum is linked to. If it works in the Yeedi app, that is
+  **Yeedi**. If you moved it to an Ecovacs account, choose **Ecovacs**.
+- Setups made with 1.0.0 keep using Ecovacs, and setups made with 1.2.0 or 1.2.1
+  keep using Yeedi. If you updated from 1.0.0 to 1.2.0 or 1.2.1 and the vacuum
+  disappeared, remove the integration entry and add it again with **Ecovacs**.
 - The Yeedi login relies on internal parts of `deebot-client`. If a future
   version changes them, the integration stops with an error naming the
   incompatibility instead of logging in to the wrong service.
