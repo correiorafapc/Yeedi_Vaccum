@@ -7,6 +7,7 @@ from deebot_client.events import LifeSpan
 
 DOMAIN = "yeedi"
 
+CONF_ACCOUNT_TYPE = "account_type"
 CONF_CONTINENT = "continent"
 CONF_OVERRIDE_REST_URL = "override_rest_url"
 CONF_OVERRIDE_MQTT_URL = "override_mqtt_url"
@@ -46,6 +47,13 @@ LEGACY_SUPPORTED_LIFESPANS = (
     "side_brush",
     "filter",
 )
+
+
+class AccountType(StrEnum):
+    """Account the vacuum is linked to."""
+
+    YEEDI = "yeedi"
+    ECOVACS = "ecovacs"
 
 
 class InstanceMode(StrEnum):

@@ -16,6 +16,7 @@
     "step": {
       "auth": {
         "data": {
+          "account_type": "Account type",
           "country": "Country",
           "override_mqtt_url": "MQTT URL",
           "override_rest_url": "REST URL",
@@ -24,6 +25,7 @@
           "verify_mqtt_certificate": "Verify MQTT SSL certificate"
         },
         "data_description": {
+          "account_type": "Select the account your vacuum is linked to. If you use the Yeedi app, select **Yeedi**.",
           "override_mqtt_url": "Enter the MQTT URL of your self-hosted instance including the scheme (mqtt/mqtts).",
           "override_rest_url": "Enter the REST URL of your self-hosted instance including the scheme (http/https)."
         }
@@ -323,6 +325,12 @@
       "options": {
         "cloud": "Cloud",
         "self_hosted": "Self-hosted"
+      }
+    },
+    "account_type": {
+      "options": {
+        "yeedi": "Yeedi",
+        "ecovacs": "Ecovacs"
       }
     }
   },

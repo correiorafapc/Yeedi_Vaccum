@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.2]
+
+### Added
+- **Account type choice.** Select Yeedi or Ecovacs when adding the integration.
+- A log warning when the account has no supported vacuum.
+- Automated tests, based on the tests by KennebecRiver66 in pull request #1.
+- `loggers` in `manifest.json`, so debug logging can be turned on from the
+  integration page.
+
+### Fixed
+- **Vacuums linked to an Ecovacs account stopped being found** in 1.2.0 and 1.2.1,
+  which could only log in to Yeedi accounts. Setups made with 1.0.0 now stay on
+  Ecovacs when they update. If you already updated to 1.2.0 or 1.2.1 and lost the
+  vacuum, remove the integration entry and add it again with **Ecovacs**.
+
 ## [1.2.1]
 
 ### Fixed

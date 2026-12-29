@@ -28,11 +28,17 @@ from urllib.parse import urljoin
 
 from aiohttp import ClientSession
 from deebot_client import authentication as _auth
-from deebot_client.authentication import Authenticator, RestConfiguration
+from deebot_client.authentication import (
+    Authenticator,
+    RestConfiguration,
+    create_rest_config,
+)
 from deebot_client.const import COUNTRY_CHINA, PATH_API_USERS_USER, REALM
 from deebot_client.exceptions import AuthenticationError
 from deebot_client.util.continents import get_continent
 from deebot_client.util.countries import get_ecovacs_country
+
+from .const import AccountType
 
 YEEDI_DOMAIN = "yeedi.com"
 YEEDI_APP_CODE = "yd_global_e"
@@ -195,3 +201,31 @@ class YeediAuthenticator(Authenticator):
         """Initialize the authenticator."""
         super().__init__(config, account_id, password_hash)
         self._auth_client = YeediAuthClient(config, account_id, password_hash)
+
+
+def create_authenticator(
+    session: ClientSession,
+    *,
+    account_type: str,
+    device_id: str,
+    alpha_2_country: str,
+    override_rest_url: str | None,
+    account_id: str,
+    password_hash: str,
+) -> Authenticator:
+    """Create the authenticator for the account the vacuum is linked to."""
+    if account_type == AccountType.ECOVACS:
+        create_config, authenticator = create_rest_config, Authenticator
+    else:
+        create_config, authenticator = create_yeedi_rest_config, YeediAuthenticator
+
+    return authenticator(
+        create_config(
+            session,
+            device_id=device_id,
+            alpha_2_country=alpha_2_country,
+            override_rest_url=override_rest_url,
+        ),
+        account_id,
+        password_hash,
+    )
