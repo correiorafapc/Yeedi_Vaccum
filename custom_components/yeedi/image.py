@@ -5,6 +5,7 @@ from typing import cast
 from deebot_client.capabilities import CapabilityMap
 from deebot_client.device import Device
 from deebot_client.events.map import CachedMapInfoEvent, MapChangedEvent
+from deebot_client.exceptions import MapError
 from deebot_client.map import Map
 
 from homeassistant.components.image import ImageEntity
@@ -59,9 +60,12 @@ class EcovacsMap(
 
     def image(self) -> bytes | None:
         """Return bytes of image or None."""
-        if svg := self._map.get_svg_map():
-            return svg.encode()
-
+        try:
+            if svg := self._map.get_svg_map():
+                return svg.encode()
+        except MapError:
+            # Map not yet enabled — robot hasn't sent map data yet.
+            pass
         return None
 
     async def async_added_to_hass(self) -> None:

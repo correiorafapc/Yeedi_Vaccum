@@ -1,7 +1,8 @@
 {
   "config": {
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_account%]"
+      "already_configured": "[%key:common::config_flow::abort::already_configured_account%]",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
@@ -9,7 +10,8 @@
       "invalid_url": "Invalid URL",
       "invalid_url_schema_override_mqtt_url": "Invalid MQTT URL scheme.\nThe URL should start with `mqtt://` or `mqtts://`.",
       "invalid_url_schema_override_rest_url": "Invalid REST URL scheme.\nThe URL should start with `http://` or `https://`.",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
+      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "invalid_verification_code": "The verification code is invalid or has expired."
     },
     "step": {
       "auth": {
@@ -33,6 +35,18 @@
         "data_description": {
           "mode": "Select the mode you want to use to connect to Yeedi. If you are unsure, select **Cloud**.\n\nSelect **Self-hosted** only if you have a working self-hosted instance."
         }
+      },
+      "device_verification": {
+        "data": {
+          "verification_code": "Verification code"
+        },
+        "description": "Yeedi/Ecovacs sent a verification code to {username}. Enter it to confirm Home Assistant as a trusted device."
+      },
+      "reauth_confirm": {
+        "data": {
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "description": "Enter the password for {username} to reconnect the integration. If Yeedi asks to verify this device, a code will be emailed to you next."
       }
     }
   },
@@ -40,6 +54,9 @@
     "binary_sensor": {
       "water_mop_attached": {
         "name": "Mop attached"
+      },
+      "battery_charging": {
+        "name": "Charging"
       }
     },
     "button": {

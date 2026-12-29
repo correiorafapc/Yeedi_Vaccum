@@ -44,24 +44,27 @@ class EcovacsEntity[CapabilityEntityT](Entity):
     def device_info(self) -> DeviceInfo | None:
         """Return device specific attributes."""
         device_info = self._device.device_info
-        info = DeviceInfo(
-            identifiers={(DOMAIN, device_info["did"])},
-            manufacturer="Ecovacs",
-            sw_version=self._device.fw_version,
-            serial_number=device_info["name"],
-            model_id=device_info["class"],
-        )
+        # Collect all fields first and build DeviceInfo once: item assignment
+        # on DeviceInfo is deprecated (dataclass) and stops working in
+        # Home Assistant 2027.12.0.
+        info_kwargs: dict[str, Any] = {
+            "identifiers": {(DOMAIN, device_info["did"])},
+            "manufacturer": "Ecovacs",
+            "sw_version": self._device.fw_version,
+            "serial_number": device_info["name"],
+            "model_id": device_info["class"],
+        }
 
         if nick := device_info.get("nick"):
-            info["name"] = nick
+            info_kwargs["name"] = nick
 
         if model := device_info.get("deviceName"):
-            info["model"] = model
+            info_kwargs["model"] = model
 
         if mac := self._device.mac:
-            info["connections"] = {(dr.CONNECTION_NETWORK_MAC, mac)}
+            info_kwargs["connections"] = {(dr.CONNECTION_NETWORK_MAC, mac)}
 
-        return info
+        return DeviceInfo(**info_kwargs)
 
     async def async_added_to_hass(self) -> None:
         """Set up the event listeners now that hass is ready."""
