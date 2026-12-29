@@ -4,7 +4,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from deebot_client.capabilities import CapabilityEvent
+from deebot_client.device import Device
 from deebot_client.events import Event
+from deebot_client.events import BatteryEvent, StateEvent
 from deebot_client.events.water_info import MopAttachedEvent
 from sucks import VacBot
 
@@ -21,6 +23,7 @@ from . import EcovacsConfigEntry
 from .entity import (
     EcovacsCapabilityEntityDescription,
     EcovacsDescriptionEntity,
+    EcovacsEntity,
     EcovacsLegacyEntity,
 )
 from .util import get_supported_entities
@@ -47,6 +50,61 @@ ENTITY_DESCRIPTIONS: tuple[EcovacsBinarySensorEntityDescription, ...] = (
 )
 
 
+
+class EcovacsChargingSensor(
+    EcovacsEntity[CapabilityEvent],
+    BinarySensorEntity,
+):
+    """Battery charging binary sensor.
+
+    Uses BatteryEvent.is_charging when available (deebot_client 18.x+).
+    Falls back to inferring charging state from State.DOCKED + battery < 100%.
+    """
+
+    _attr_device_class = BinarySensorDeviceClass.BATTERY_CHARGING
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    entity_description = BinarySensorEntityDescription(
+        key="battery_charging",
+        translation_key="battery_charging",
+    )
+
+    def __init__(
+        self,
+        device: Device,
+        capability: CapabilityEvent,
+    ) -> None:
+        """Initialize entity."""
+        super().__init__(device, capability)
+        self._is_docked: bool = False
+        self._battery_pct: int = 100
+
+    async def async_added_to_hass(self) -> None:
+        """Set up the event listeners now that hass is ready."""
+        await super().async_added_to_hass()
+
+        async def on_battery(event: BatteryEvent) -> None:
+            self._battery_pct = event.value
+            # Use is_charging field if the installed deebot_client exposes it
+            if hasattr(event, "is_charging") and event.is_charging is not None:
+                self._attr_is_on = event.is_charging
+            else:
+                # Fallback: charging = docked and battery not full
+                self._attr_is_on = self._is_docked and self._battery_pct < 100
+            self.async_write_ha_state()
+
+        async def on_state(event: StateEvent) -> None:
+            from deebot_client.models import State  # noqa: PLC0415
+            was_docked = self._is_docked
+            self._is_docked = event.state == State.DOCKED
+            if was_docked != self._is_docked:
+                self._attr_is_on = self._is_docked and self._battery_pct < 100
+                self.async_write_ha_state()
+
+        self._subscribe(BatteryEvent, on_battery)
+        self._subscribe(StateEvent, on_state)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: EcovacsConfigEntry,
@@ -60,6 +118,15 @@ async def async_setup_entry(
             config_entry.runtime_data, EcovacsBinarySensor, ENTITY_DESCRIPTIONS
         )
     )
+
+    # Charging sensor — one per MQTT device that has battery + state capabilities
+    charging_entities = [
+        EcovacsChargingSensor(device, device.capabilities.battery)
+        for device in config_entry.runtime_data.devices
+        if device.capabilities.battery and device.capabilities.state
+    ]
+    if charging_entities:
+        async_add_entities(charging_entities)
 
     legacy_entities = []
     for device in controller.legacy_devices:

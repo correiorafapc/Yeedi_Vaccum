@@ -282,6 +282,31 @@ def register_yeedi_devices() -> None:
     except Exception as exc:
         _LOGGER.warning("Could not patch reportStats parser: %s", exc)
 
+    # Patch getCleanInfo parser: deebot_client maps any clean info with
+    # trigger == "alert" to State.ERROR, even when the robot reports
+    # state "idle" and getError returns code 0. On Yeedi "alert" only says
+    # what triggered the last state change, so the vacuum got stuck on
+    # "Error" while docked. Drop the trigger and parse the real state;
+    # genuine faults still set Error through getError/onError.
+    try:
+        from deebot_client.commands.json.clean import GetCleanInfo as _GetCleanInfo
+
+        if not getattr(_GetCleanInfo, "_yeedi_alert_patch", False):
+            _orig_ci = _GetCleanInfo._handle_body_data_dict.__func__
+
+            @classmethod  # type: ignore[misc]
+            def _patched_ci(cls, event_bus, data):
+                if isinstance(data, dict) and data.get("trigger") == "alert":
+                    _LOGGER.debug("getCleanInfo trigger=alert ignored: %s", data)
+                    data = {k: v for k, v in data.items() if k != "trigger"}
+                return _orig_ci(cls, event_bus, data)
+
+            _GetCleanInfo._handle_body_data_dict = _patched_ci
+            _GetCleanInfo._yeedi_alert_patch = True
+            _LOGGER.debug("Patched GetCleanInfo to ignore Yeedi trigger=alert")
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("Could not patch getCleanInfo parser: %s", exc)
+
     # Path 1: hardware registry injection (deebot_client with hardware.deebot)
     try:
         from deebot_client.hardware.deebot import DEVICES, _load  # type: ignore[import]
@@ -346,12 +371,21 @@ def _suppress_known_yeedi_warnings() -> None:
             # empty body {} which deebot_client cannot parse — harmless
             "Could not parse getMinorMap",
             "Could not parse getMapSubSet",
+            # Same empty-body quirk hitting the handler path instead of parser
+            "Handler for message getMinorMap",
+            "Handler for message getMapSubSet",
             # getMapSubSet empty-body handler noise
             'getMapSubSet: {}',
         )
 
         def filter(self, record: _logging.LogRecord) -> bool:
             msg = record.getMessage()
+            # Right after connecting, the robot sometimes answers getLifeSpan
+            # with {'code': 20003, 'msg': 'wbHeap do not support'} and no data;
+            # the next refresh succeeds. Only that rejection is hidden, so real
+            # lifespan parse errors still show up.
+            if "getLifeSpan" in msg and "20003" in msg:
+                return False
             for pattern in self._SUPPRESSED:
                 if pattern in msg:
                     return False
